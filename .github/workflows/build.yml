@@ -14,3 +14,15 @@ permissions:
 jobs:
   build:
     uses: team-delta-golden-path/linkly-workflows/.github/workflows/build.yml@v2.0.2
+
+  digest:
+    name: Image digest
+    needs: build
+    if: needs.build.outputs.digest != ''
+    runs-on: ubuntu-latest
+    steps:
+      - name: Write the digest to the run summary
+        env:
+          DIGEST: ${{ needs.build.outputs.digest }}
+        run: |
+          echo "Image digest for linkly-gitops: \`$DIGEST\`" >> "$GITHUB_STEP_SUMMARY"
