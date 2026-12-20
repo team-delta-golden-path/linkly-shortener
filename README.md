@@ -1,38 +1,18 @@
-# linkly-service-template
+# linkly-shortener
 
-Starting point for every new Linkly service: Dockerfile, shared pipeline and Helm values, so a service goes live in 30 minutes.
+Linkly's URL shortener. Built from linkly-service-template.
 
-New services are created from this template automatically by the platform's front door. Do not copy it by hand.
-
-What will live here (being built):
-
-| Part | Purpose |
+| Endpoint | What it does |
 | --- | --- |
-| `Dockerfile` | Standard, small container image |
-| `.github/workflows/` | Calls the shared pipeline: build once, scan, SBOM, sign, push to ECR |
-| `chart-values.yaml` | Values for the shared Helm chart: HTTPS route, health checks, dashboard |
+| `POST /links` with `{"url": "https://..."}` | Returns `201` with a short code and short URL |
+| `GET /<code>` | `307` redirect to the original URL, `404` if unknown |
+| `GET /healthz` | `200 ok`, used by the chart's probes |
 
-Branching: `main` only, changes by pull request with one approval. See ADR-0003 in `linkly-golden-path`.
+Listens on 8080 and runs as user 10001. Links are kept in memory, so they are lost on restart and the service runs one replica.
 
+Dev: https://linkly-shortener.dev.delta.tm-ibrahimali.com
 
-## Dockerfile templates
-
-Copy the folder for your language into the root of your repo, then change the last line (`CMD` or `ENTRYPOINT`) to your app's start command. Your app must listen on port 8080 and respond on `/healthz`.
-
-| Template | Final image | Runs as |
-|----------|-------------|---------|
-| python | python:3.12-slim | 10001 |
-| go | distroless static (no shell) | 65532 |
-
-| Rule | Why |
-|------|-----|
-| Base image pinned by digest, Dependabot bumps it weekly | Same build every time, and patches still arrive through a reviewed PR |
-| Multi-stage build | Build tools stay in the first stage, final image is small |
-| Dependency file copied before the code | Docker reuses the install layer when only code changes |
-| `.dockerignore` | Keeps `.git`, `.env` and keys out of the image |
-| Numeric non-root `USER` | Required by the chart's `runAsNonRoot` |
-| `--no-cache-dir` | No pip cache left in the image |
-| `CMD` in `["exec", "form"]` | App gets stop signals, so pods shut down cleanly |
-| Logs to stdout (`PYTHONUNBUFFERED`) | `kubectl logs` and CloudWatch can see them |
-| No `HEALTHCHECK` | Kubernetes ignores it. The chart's probes hit `/healthz` instead |
-| No secrets, no `ADD` | Secrets come from the cluster at runtime. `COPY` is predictable |
+```bash
+curl -X POST https://linkly-shortener.dev.delta.tm-ibrahimali.com/links \
+  -H 'content-type: application/json' -d '{"url":"https://example.com"}'
+```

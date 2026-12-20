@@ -1,8 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: docker
-    directories:
-      - /templates/python
-      - /templates/go
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /
     schedule:
       interval: weekly
